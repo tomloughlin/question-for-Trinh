@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>YES 💘</title>
+  <style>
+    :root{ --bg1:#ffdde1; --bg2:#ee9ca7; --card:rgba(255,255,255,.85); --shadow:0 20px 60px rgba(0,0,0,.18); }
+    *{ box-sizing:border-box; }
+    html,body{ height:100%; }
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+      background: radial-gradient(1200px 800px at 20% 15%, var(--bg1), transparent 55%),
+                  radial-gradient(1000px 700px at 85% 85%, var(--bg2), transparent 55%),
+                  linear-gradient(135deg, #ffd1dc, #f7a8b8 55%, #ffb4c2);
+      display:grid;
+      place-items:center;
+      padding:24px;
+      overflow:hidden;
+    }
+    .card{
+      width:min(720px, 92vw);
+      background:var(--card);
+      border-radius:28px;
+      box-shadow:var(--shadow);
+      padding:24px;
+      text-align:center;
+      border:1px solid rgba(255,255,255,.7);
+      backdrop-filter: blur(10px);
+    }
+    h1{ margin:6px 0 8px; font-size: clamp(30px, 4.8vw, 54px); }
+    p{ margin:0 0 14px; opacity:.75; font-weight:600; }
+    .gifbox{
+      width:min(560px, 100%);
+      margin: 10px auto 0;
+      border-radius:22px;
+      overflow:hidden;
+      border:1px solid rgba(255,255,255,.75);
+      box-shadow: 0 16px 44px rgba(0,0,0,.16);
+      background: rgba(255,255,255,.35);
+    }
+    .gifbox img{
+      width:100%;
+      display:block;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1 id="headline">Yessss! 🥹💗</h1>
+    <p id="sub">Correct answer.</p>
+
+    <!-- Put your GIF file in the same folder and change the src to it -->
+    <div class="gifbox">
+      <img src="cute.gif" alt="Celebration GIF">
+    </div>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(location.search);
+    const name = params.get("name")?.trim();
+    if (name) {
+      document.getElementById("headline").textContent = `Yessss, ${name}! 🥹💗`;
+      document.getElementById("sub").textContent = "Now you’ve done it. We’re cute.";
+    }
+  </script>
+</body>
+</html>
