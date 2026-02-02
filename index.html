@@ -39,6 +39,7 @@
       padding:28px;
       border:1px solid rgba(255,255,255,.7);
       backdrop-filter: blur(10px);
+      transform: translateZ(0);
     }
 
     h1{
@@ -61,10 +62,11 @@
       font-weight:800;
       cursor:pointer;
       box-shadow:0 10px 22px rgba(0,0,0,.14);
-      transition:transform .15s ease;
+      transition: transform .15s ease, filter .15s ease;
+      touch-action: manipulation;
     }
-    button:hover{ transform:translateY(-1px); }
-    button:active{ transform:translateY(1px); }
+    button:hover{ transform: translateY(-1px); }
+    button:active{ transform: translateY(1px); }
 
     #yes{
       background:linear-gradient(180deg,#22c55e,var(--yes));
@@ -73,7 +75,7 @@
 
     .playground{
       position:relative;
-      height:140px;
+      height:160px;
       border-radius:22px;
       padding:12px;
       background:rgba(255,255,255,.4);
@@ -87,13 +89,13 @@
       position:absolute;
       left:16px;
       top:16px;
-      will-change:transform;
+      will-change: left, top, transform;
     }
   </style>
 </head>
 
 <body>
-  <div class="card">
+  <div class="card" id="card">
     <h1>Trinh, will you be my Valentine?</h1>
 
     <div class="row">
@@ -105,43 +107,138 @@
     </div>
   </div>
 
+  <!-- Confetti lib -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+
   <script>
     const yesBtn = document.getElementById("yes");
     const noBtn = document.getElementById("no");
     const playground = document.getElementById("playground");
+    const card = document.getElementById("card");
 
-    function moveNo(){
+    // ---------- Smooth dodge (lerp movement) ----------
+    const state = {
+      x: 16, y: 16,          // current
+      tx: 16, ty: 16,        // target
+      vx: 0, vy: 0,
+      last: performance.now(),
+      dodges: 0
+    };
+
+    const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+    const lerp = (a, b, t) => a + (b - a) * t;
+
+    function setTarget(newX, newY){
       const r = playground.getBoundingClientRect();
       const b = noBtn.getBoundingClientRect();
+
       const pad = 12;
-      const maxX = r.width - b.width - pad;
+      const maxX = r.width  - b.width  - pad;
       const maxY = r.height - b.height - pad;
-      const x = pad + Math.random() * maxX;
-      const y = pad + Math.random() * maxY;
-      noBtn.style.transform = `translate(${x}px, ${y}px)`;
+
+      state.tx = clamp(newX, pad, maxX);
+      state.ty = clamp(newY, pad, maxY);
     }
 
-    playground.addEventListener("pointermove", (e) => {
+    function nudgeAwayFromPointer(clientX, clientY){
+      const r = playground.getBoundingClientRect();
       const b = noBtn.getBoundingClientRect();
-      const d = Math.hypot(
-        (b.left + b.width/2) - e.clientX,
-        (b.top + b.height/2) - e.clientY
-      );
-      if (d < 120) moveNo();
+
+      const bx = r.left + state.x + b.width/2;
+      const by = r.top  + state.y + b.height/2;
+
+      const dx = bx - clientX;
+      const dy = by - clientY;
+      const dist = Math.max(1, Math.hypot(dx, dy));
+
+      // How close before it runs
+      const trigger = 140;
+      if (dist > trigger) return;
+
+      // Push vector away from cursor (scaled by closeness)
+      const strength = (trigger - dist) / trigger; // 0..1
+      const push = 220 * strength;
+
+      const ux = dx / dist;
+      const uy = dy / dist;
+
+      setTarget(state.x + ux * push, state.y + uy * push);
+      state.dodges++;
+    }
+
+    function animate(){
+      // Lerp factor: bigger = snappier, smaller = floatier
+      const t = 0.14;
+
+      state.x = lerp(state.x, state.tx, t);
+      state.y = lerp(state.y, state.ty, t);
+
+      noBtn.style.left = state.x + "px";
+      noBtn.style.top  = state.y + "px";
+
+      requestAnimationFrame(animate);
+    }
+    requestAnimationFrame(animate);
+
+    // Start somewhere nicer than top-left
+    setTarget(24, 22);
+
+    playground.addEventListener("pointermove", (e) => {
+      nudgeAwayFromPointer(e.clientX, e.clientY);
     });
 
+    // If they try to tap it, it "slides" away instead of jittering
     noBtn.addEventListener("pointerdown", (e) => {
       e.preventDefault();
-      moveNo();
+      nudgeAwayFromPointer(e.clientX, e.clientY);
+      noBtn.style.filter = "brightness(1.05)";
+      setTimeout(() => noBtn.style.filter = "", 180);
     });
 
+    // ---------- Fancy heart confetti on YES ----------
+    function fireHearts(){
+      // Heart shape path for canvas-confetti
+      const heart = confetti.shapeFromPath({
+        path: "M167 72c19,-38 37,-56 75,-56 42,0 75,34 75,76 0,42 -26,63 -62,93 -33,27 -70,58 -88,92 -18,-34 -55,-65 -88,-92 -36,-30 -62,-51 -62,-93 0,-42 33,-76 75,-76 38,0 56,18 75,56z",
+        matrix: [0.08, 0, 0, 0.08, -13, -10]
+      });
+
+      const base = {
+        spread: 70,
+        startVelocity: 55,
+        gravity: 0.9,
+        ticks: 180,
+        scalar: 1.1,
+        shapes: [heart],
+        zIndex: 9999
+      };
+
+      confetti({ ...base, particleCount: 60, origin: { x: 0.25, y: 0.55 } });
+      confetti({ ...base, particleCount: 60, origin: { x: 0.75, y: 0.55 } });
+
+      // A softer “falling hearts” tail
+      confetti({
+        particleCount: 40,
+        startVelocity: 25,
+        spread: 120,
+        gravity: 1.2,
+        ticks: 220,
+        scalar: 0.9,
+        shapes: [heart],
+        origin: { x: 0.5, y: 0.2 }
+      });
+    }
+
     yesBtn.addEventListener("click", () => {
-      document.querySelector(".card").style.transition = "opacity .25s ease, transform .25s ease";
-      document.querySelector(".card").style.opacity = "0";
-      document.querySelector(".card").style.transform = "scale(.98) translateY(6px)";
+      fireHearts();
+
+      card.style.transition = "opacity .3s ease, transform .3s ease";
+      card.style.opacity = "0";
+      card.style.transform = "scale(.98) translateY(8px)";
+
       setTimeout(() => {
         window.location.href = "./yes.html";
-      }, 300);
+      }, 420);
     });
   </script>
 </body>
